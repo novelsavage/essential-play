@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Essential Play</string>
+    <string name="accessibility_service_description">Essential Key でメディアの再生・一時停止を切り替えます。画面内容の読み取りは行いません。</string>
+</resources>
