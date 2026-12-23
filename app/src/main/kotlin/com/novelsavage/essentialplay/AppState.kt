@@ -7,6 +7,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class MediaAction(
+    val id: String,
+    val label: String,
+    val keyCode: Int?,
+    val hapticDurationMs: Long,
+) {
+    PLAY_PAUSE("play_pause", "再生 / 一時停止", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 25L),
+    NEXT("next", "次の曲", KeyEvent.KEYCODE_MEDIA_NEXT, 32L),
+    PREVIOUS("previous", "前の曲 / 先頭", KeyEvent.KEYCODE_MEDIA_PREVIOUS, 40L),
+    REWIND("rewind", "巻き戻し", KeyEvent.KEYCODE_MEDIA_REWIND, 32L),
+    FAST_FORWARD("fast_forward", "早送り", KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 32L),
+    NONE("none", "なし", null, 0L);
+
+    companion object {
+        fun fromId(id: String?, fallback: MediaAction): MediaAction {
+            if (id == null) return fallback
+            return entries.firstOrNull { it.id == id } ?: fallback
+        }
+    }
+}
+
 data class KeyBinding(
     val keyCode: Int,
     val scanCode: Int,
@@ -27,6 +48,14 @@ object AppState {
     private const val KEY_SCAN_CODE = "scan_code"
     private const val KEY_LABEL = "key_label"
     private const val KEY_HAPTICS = "haptics_enabled"
+    private const val KEY_MULTI_CLICK_TIMEOUT_MS = "multi_click_timeout_ms"
+    private const val KEY_SINGLE_ACTION = "single_action"
+    private const val KEY_DOUBLE_ACTION = "double_action"
+    private const val KEY_TRIPLE_ACTION = "triple_action"
+
+    const val MIN_TIMEOUT_MS = 150L
+    const val MAX_TIMEOUT_MS = 800L
+    const val DEFAULT_TIMEOUT_MS = 400L
 
     @Volatile
     private var loaded = false
@@ -42,6 +71,18 @@ object AppState {
 
     private val _hapticsEnabled = MutableStateFlow(true)
     val hapticsEnabled: StateFlow<Boolean> = _hapticsEnabled.asStateFlow()
+
+    private val _multiClickTimeoutMs = MutableStateFlow(DEFAULT_TIMEOUT_MS)
+    val multiClickTimeoutMs: StateFlow<Long> = _multiClickTimeoutMs.asStateFlow()
+
+    private val _singleAction = MutableStateFlow(MediaAction.PLAY_PAUSE)
+    val singleAction: StateFlow<MediaAction> = _singleAction.asStateFlow()
+
+    private val _doubleAction = MutableStateFlow(MediaAction.NEXT)
+    val doubleAction: StateFlow<MediaAction> = _doubleAction.asStateFlow()
+
+    private val _tripleAction = MutableStateFlow(MediaAction.PREVIOUS)
+    val tripleAction: StateFlow<MediaAction> = _tripleAction.asStateFlow()
 
     private val _lastStatus = MutableStateFlow<String?>(null)
     val lastStatus: StateFlow<String?> = _lastStatus.asStateFlow()
@@ -68,6 +109,11 @@ object AppState {
                 )
             }
             _hapticsEnabled.value = p.getBoolean(KEY_HAPTICS, true)
+            _multiClickTimeoutMs.value = p.getLong(KEY_MULTI_CLICK_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+                .coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
+            _singleAction.value = MediaAction.fromId(p.getString(KEY_SINGLE_ACTION, null), MediaAction.PLAY_PAUSE)
+            _doubleAction.value = MediaAction.fromId(p.getString(KEY_DOUBLE_ACTION, null), MediaAction.NEXT)
+            _tripleAction.value = MediaAction.fromId(p.getString(KEY_TRIPLE_ACTION, null), MediaAction.PREVIOUS)
             loaded = true
         }
     }
@@ -111,6 +157,35 @@ object AppState {
     fun setHapticsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_HAPTICS, enabled).apply()
         _hapticsEnabled.value = enabled
+    }
+
+    fun setMultiClickTimeoutMs(context: Context, timeoutMs: Long) {
+        val clamped = timeoutMs.coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
+        prefs(context).edit().putLong(KEY_MULTI_CLICK_TIMEOUT_MS, clamped).apply()
+        _multiClickTimeoutMs.value = clamped
+    }
+
+    fun setActionForClickCount(context: Context, clickCount: Int, action: MediaAction) {
+        val key = when (clickCount) {
+            1 -> KEY_SINGLE_ACTION
+            2 -> KEY_DOUBLE_ACTION
+            3 -> KEY_TRIPLE_ACTION
+            else -> return
+        }
+        prefs(context).edit().putString(key, action.id).apply()
+        when (clickCount) {
+            1 -> _singleAction.value = action
+            2 -> _doubleAction.value = action
+            3 -> _tripleAction.value = action
+        }
+        _lastStatus.value = "${clickCount}回押しを「${action.label}」に変更しました"
+    }
+
+    fun actionForClickCount(clickCount: Int): MediaAction = when (clickCount) {
+        1 -> _singleAction.value
+        2 -> _doubleAction.value
+        3 -> _tripleAction.value
+        else -> MediaAction.NONE
     }
 
     fun setLastStatus(message: String) {

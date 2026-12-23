@@ -1,10 +1,11 @@
 # Essential Play
 
-Nothing Phone (3a) の物理 **Essential Key** を、遅延ゼロの **メディア再生／一時停止ボタン** に割り当てる超軽量 Android アプリです。
+Nothing Phone (3a) の物理 **Essential Key** に、メディア操作（再生／一時停止・次の曲・前の曲／先頭・巻き戻し・早送り）をマルチクリックで自由に割り当てられる超軽量 Android アプリです。
 
 ## 特徴
 
-- **単押し・即反応**: Essential Key を押した瞬間に `AudioManager.dispatchMediaKeyEvent` で `KEYCODE_MEDIA_PLAY_PAUSE` を送信します（ダブルタップ待ちによる遅延なし）。
+- **マルチクリック自由割り当て**: 1回・2回・3回押しのそれぞれに、`再生 / 一時停止`・`次の曲`・`前の曲 / 先頭`・`巻き戻し`・`早送り`・`なし` をアプリ上から設定できます。
+- **確定待ち時間（`ms`）調整**: アプリ内のスライダーで `150ms〜800ms`（25ms 刻み、初期値 `400ms`）に調整できます。有効な最大クリック回数に達した場合は待たずに即実行し、2回・3回押しを両方「なし」にすれば単押しは遅延ゼロで即反応します。
 - **最小構成・プライバシー配慮**: 使用する権限は `VIBRATE` とユーザー補助（`flagRequestFilterKeyEvents`）のみ。画面内容の読み取り・録音・ネットワーク通信は一切行いません。
 - **Nothing Phone (3a) 初期値内蔵**: 実測値（`keyCode=0` / `KEYCODE_UNKNOWN`, `scanCode=250`）を初期値として持っているため、導入後すぐに使えます（アプリ内の「キーを学習」で変更可能）。
 - **アダプティブアイコン & モノクロ対応**: Nothing Phone (3a) 側面のボタン比率を反映したピュアブラック × Nothing Red アイコン（Android 13+ テーマアイコン対応）。
@@ -16,8 +17,10 @@ Nothing Phone (3a) の物理 **Essential Key** を、遅延ゼロの **メディ
 | パッケージ名 | `com.novelsavage.essentialplay` |
 | 対象 OS | Android 10+ (`minSdk 29`, `targetSdk 35`) |
 | 対象キー（初期値） | `keyCode=0`, `scanCode=250` |
-| 送信イベント | `KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE` (`ACTION_DOWN` → `ACTION_UP`) |
-| 触覚フィードバック | 押下時に `25ms` のバイブレーション（ON/OFF 可能） |
+| 初期割り当て | 1回押し: `KEYCODE_MEDIA_PLAY_PAUSE`（再生 / 一時停止）<br>2回押し: `KEYCODE_MEDIA_NEXT`（次の曲）<br>3回押し: `KEYCODE_MEDIA_PREVIOUS`（前の曲 / 先頭） |
+| 選べるアクション | 再生 / 一時停止・次の曲・前の曲 / 先頭・巻き戻し・早送り・なし |
+| 確定待ち時間 | `150ms〜800ms`（25ms 刻み、初期値 `400ms`）※有効な最大回数に達すると即送信 |
+| 触覚フィードバック | `25ms`（再生/停止）/ `32ms`（次の曲・早送り・巻き戻し）/ `40ms`（前の曲/先頭）、ON/OFF 可能 |
 | 設定保存 | `SharedPreferences` (`essential_play_prefs`) |
 
 ## 複数メディアアプリが重なったときの挙動
